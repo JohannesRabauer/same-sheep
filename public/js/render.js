@@ -85,7 +85,7 @@ export class Renderer {
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'copy'; l.drawImage(this.mask, 0, 0, this.layer.width, this.layer.height);
     l.globalCompositeOperation = 'source-in'; l.drawImage(this.ground.lit, 0, 0);
     l.globalCompositeOperation = 'source-atop'; l.fillStyle = INK;
-    const seen = o.hideAnimals ? [] : g.animals.filter((a) => a.state === 'free');
+    const seen = o.hideAnimals ? [] : g.animals.filter((a) => a.state === 'free' && !(g.phase === 'slip' && a.me && !g.dealt));
     const cast = (path, p, face, size) => { l.setTransform(px, 0, 0, px, p.x * px, p.y * px); l.transform(1, 0, -SHEAR, TALL, 0, 0); l.scale(face * size, size); l.fill(path); };
     l.globalAlpha = 0.9;
     for (const a of seen) if (a.light > 0.02) cast(this.shadows[a.kind][Math.floor(a.step / 9) % FRAMES], pos(a), a.face, a.lamb ? 0.72 : 1);
@@ -102,10 +102,13 @@ export class Renderer {
       for (const it of list) it.dog ? this.drawDogAt(c, g, it) : this.drawAnimal(c, g, it, o);
     }
     drawFence(c, g, PAL.dark, g.H * 0.45, 1e9);
+    if (g.fogs.length) { c.save(); c.beginPath(); c.rect(0, 0, g.W, g.H); c.clip(); }
     for (const f of g.fogs) { const q = c.createRadialGradient(f.x, f.y, 10, f.x, f.y, f.r); q.addColorStop(0, 'rgba(176,196,186,.4)'); q.addColorStop(0.6, 'rgba(176,196,186,.24)'); q.addColorStop(1, 'rgba(176,196,186,0)'); c.fillStyle = q; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.3); c.fill(); }
+    if (g.fogs.length) c.restore();
     if (g.phase === 'dawn' || g.phase === 'clear') { c.fillStyle = `rgba(240,150,70,${Math.min(0.2, g.phaseT * 0.12)})`; c.fillRect(0, 0, g.W, g.H); }
     if (g.flashAge < 0 && g.phase === 'play' && !g.mods.includes('storm')) { const t = 1 + g.flashAge / 0.9; this.star(c, g, t); }
     if (g.phase === 'replay' && g.replay) this.drawReplay(c, g);
+    if (g.phase === 'slip') { c.globalAlpha = Math.min(1, g.phaseT * 1.6, Math.max(0, 2.4 - g.phaseT) * 1.7); c.save(); c.beginPath(); c.rect(0, 0, g.W, g.H); c.clip(); c.fillStyle = '#12211f'; c.fillRect(0, 0, g.W, g.H); c.fillStyle = '#1d3834'; for (let i = 0; i < 9; i++) { const q = g.W * ((i * 0.37 + g.phaseT * 0.12) % 1.2) - g.W * 0.1; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(q + k * 52, g.H * ((i * 0.61) % 1) + (k % 2) * 22, 48, 0, 6.3); c.fill(); } } c.restore(); }
     this.drawFx(c, dt, o);
     if (o.aim && g.phase === 'play') { c.strokeStyle = 'rgba(255,250,240,.65)'; c.lineWidth = 2 / this.s; c.beginPath(); c.arc(o.aim.x, o.aim.y, 9 / this.s, 0, 6.3); c.stroke(); }
     c.setTransform(px, 0, 0, px, X, Y); c.strokeStyle = '#0d1817'; c.lineWidth = 5; c.strokeRect(0, 0, g.W, g.H);

@@ -11,10 +11,10 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y); // far faster than Math.hypot
 
 export class Shepherd {
   constructor(skill, seed = 1) { this.k = typeof skill === 'string' ? SKILLS[skill] : skill; this.rng = makeRng(seed); this.reset(-1); }
-  reset(key) { this.key = key; this.know = new Map(); this.sus = new Map(); this.wait = 0; this.goal = null; this.aim = null; this.think = 0; this.stolen = 0; }
+  reset(key) { this.key = key; this.know = new Map(); this.sus = new Map(); this.wait = 0; this.goal = null; this.aim = null; this.think = 0; this.stolen = null; }
 
   update(g, dt) {
-    const key = g.night * 10 + g.round;
+    const key = g.night * 100 + g.round * 10 + g.lives;
     if (key !== this.key) this.reset(key);
     if (g.phase !== 'play') return { skip: g.phase === 'card' && g.phaseT > 1.5 };
     const free = g.animals.filter((a) => a.state === 'free');
@@ -40,6 +40,7 @@ export class Shepherd {
     }
     if (g.mode === 'solo') return;
     // Against a hidden player: who walks too much, and who was near when one vanished?
+    if (this.stolen === null) this.stolen = g.stolen;
     if (g.stolen > this.stolen) {
       this.stolen = g.stolen;
       const e = g.events.findLast?.((x) => x.type === 'stolen');

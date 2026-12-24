@@ -88,3 +88,5 @@ button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
 @media (min-width:1000px) and (min-height:600px) { .menu #panel:has(.title) { justify-items:start; padding-left:8vw; background:linear-gradient(90deg,rgba(12,24,24,.72) 30%,transparent 62%); } }
+.tall #hint { font-size:14.5px; line-height:1.25; padding:5px 10px; top:calc(var(--t) + 58px); }
+.duel #h-night, .duel #h-score, .duel #h-night { white-space:nowrap; } @media (max-width:480px) { .duel #h-night, .duel #h-score { font-size:14px; } .duel #hud .mid { gap:7px; font-size:16px; } }

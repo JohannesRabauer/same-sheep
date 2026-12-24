@@ -12,6 +12,7 @@ export const DOGS = {
 export const DUEL_TIME = 70;
 export const DUEL_SHEEP = 9;
 export const FEAST = 3;      // what a wolf in the fold is worth between two players
+export const WOLF_LIVES = 2; // a hidden player may slip away once
 export const HUNT_FEAST = 2; // and against the computer
 
 const LAYOUTS = { wide: { W: 1200, H: 680 }, tall: { W: 700, H: 1100 } };
@@ -61,7 +62,7 @@ export function createGame({ seed = 1, layout = 'wide', mode = 'solo', dog = 'fl
     hearts: MAX_HEARTS, score: 0, streak: 0, bestStreak: 0, won: false,
     night: night - 1, startNight: night, round,
     stats: { wolves: 0, sheep: 0, perfect: 0, saves: 0, hot: 0, longMemory: 0, lampWolves: 0, trio: 0, acts: 0, lost: 0 },
-    stolen: 0, nightStolen: 0, result: null, lost: null,
+    stolen: 0, nightStolen: 0, lives: WOLF_LIVES, result: null, lost: null,
     phase: 'card', phaseT: 0,
   };
   nextNight(g);
@@ -72,7 +73,7 @@ export function createGame({ seed = 1, layout = 'wide', mode = 'solo', dog = 'fl
 function duelConfig(g) {
   const hard = g.mode === 'hunt' ? g.night : 1;
   return {
-    night: g.night, sheep: DUEL_SHEEP, wolves: 1, patches: hard > 3 ? 3 : 2, radius: 118 + Math.min(4, hard) * 4,
+    night: g.night, sheep: DUEL_SHEEP, wolves: 1, patches: hard > 3 ? 3 : 2, radius: 104 + Math.min(4, hard) * 4,
     time: DUEL_TIME, reveal: 0, mingle: 1.5, mods: ['duel'], news: g.mode,
   };
 }
@@ -82,7 +83,7 @@ export function setLayout(g, layout) { g.nextLayout = layout; }
 
 function nextNight(g) {
   if (g.nextLayout) { g.layout = g.nextLayout; Object.assign(g, LAYOUTS[g.layout]); g.nextLayout = null; }
-  g.night++;
+  g.night++; g.lives = WOLF_LIVES;
   const rng = makeRng((g.seed ^ Math.imul(g.night, 0x9e3779b1)) + g.round * 7919);
   g.rng = rng;
   const cfg = g.cfg = g.mode === 'solo' ? nightConfig(g.night, rng) : duelConfig(g);
@@ -118,7 +119,8 @@ function nextNight(g) {
 
   spawnFlock(g, has);
   const away = g.pens.pit;
-  g.dog = { x: lerp(W / 2, away.x, 0.62), y: lerp(H / 2, away.y, 0.62), vx: 0, vy: 0, face: 1, still: 0, cool: 0, act: 0, run: 0 };
+  const first = g.mode === 'solo' && g.night === 1, wide = g.layout === 'wide'; // night 1: at the edge of the meadow, not in the way
+  g.dog = { x: first && wide ? W * 0.52 : first ? W * 0.12 : lerp(W / 2, away.x, 0.62), y: first && wide ? H * 0.14 : first ? H * 0.52 : lerp(H / 2, away.y, 0.62), vx: 0, vy: 0, face: 1, still: 0, cool: 0, act: 0, run: 0 };
   g.bell = null; g.lamp = 0;
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -133,7 +135,8 @@ function makeLantern(g) {
 function spawnFlock(g, has) {
   const { rng, cfg } = g, list = [];
   const total = cfg.sheep + cfg.wolves;
-  const cx = lerp(g.W / 2, g.pens.fold.x, 0.12), cy = lerp(g.H / 2, g.pens.fold.y, 0.12);
+  const lean = g.mode === 'solo' && g.night === 1 ? 0.36 : 0.12;
+  const cx = lerp(g.W / 2, g.pens.fold.x, lean), cy = lerp(g.H / 2, g.pens.fold.y, lean);
   const spread = 96 + total * 9;
   for (let i = 0; i < total; i++) {
     let x, y, tries = 0;
@@ -160,6 +163,10 @@ function spawnFlock(g, has) {
     if (has('alpha') && i === wolves.length - 1) w.alpha = true;
     if (g.mode !== 'solo') w.me = true;
   });
+  if (g.mode === 'solo' && g.night === 1) { // the very first wolf stands apart, on the side of the pit: an early success
+    const w = wolves[0], p = g.pens.pit;
+    w.x = lerp(g.W / 2, p.x, 0.36) + p.ny * 90; w.y = lerp(g.H / 2, p.y, 0.36) - p.nx * p.nx * 70;
+  }
   if (has('rams')) sheep.slice(0, 2).forEach((s) => { s.kind = 'ram'; });
   if (has('lambs')) sheep.slice(-2).forEach((s) => { s.lamb = true; });
   g.animals = list;
@@ -211,6 +218,10 @@ export function step(g, input = {}) {
     case 'dawn':
       moveSky(g); g.moon = Math.min(1, g.moon + STEP * 1.6);
       stepDawn(g);
+      return;
+    case 'slip':
+      moveSky(g); if (g.phaseT > 1.1 && !g.dealt) deal(g);
+      if (g.phaseT > 2.4) { g.phase = 'play'; g.panic = 0.5; }
       return;
     case 'play': break;
     default: return; // won, over, done: nothing moves until the caller acts
@@ -516,6 +527,23 @@ function stepSeen(g) {
   }
 }
 
+/** Behind a cloud everybody changes places, and the caught wolf is one of them again. */
+function deal(g) {
+  g.dealt = true;
+  const list = g.animals.filter((a) => a.state === 'free' || a.me), put = [];
+  g.pit = g.pit.filter((id) => !g.animals[id].me);
+  for (const a of list) {
+    let x, y, tries = 0;
+    do {
+      const t = g.rng() * 6.283, d = Math.sqrt(g.rng()) * (190 + tries);
+      x = clamp(g.W / 2 + Math.cos(t) * d, 60, g.W - 60); y = clamp(g.H / 2 + Math.sin(t) * d * 0.85, 60, g.H - 40); tries++;
+    } while (put.some((o) => hyp(o.x - x, (o.y - y) * 1.2) < 78) && tries < 200);
+    put.push({ x, y });
+    Object.assign(a, { state: 'free', x, y, px: x, py: y, vx: 0, vy: 0, fear: 0, light: 0, litFor: 0, shove: 0, vanish: 0, nudge: 0, face: g.rng() < 0.5 ? -1 : 1 });
+  }
+  g.biteCool = 2;
+}
+
 const bonus = (g) => Math.min(5, 1 + Math.floor(g.streak / 4));
 export const multiplier = bonus;
 
@@ -539,7 +567,9 @@ function enter(g, a, where) {
     if (where === 'fold' && !wolf) { a.vanish = 0; emit(g, 'fold', { x: a.x, y: a.y, points: 0 }); if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) finish(g, 'empty'); return; }
     if (where === 'pit' && !wolf) { g.stolen++; g.nightStolen++; emit(g, 'wrongpit', { x: a.x, y: a.y }); if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) finish(g, 'empty'); return; }
     if (where === 'fold') { const n = g.mode === 'hunt' ? HUNT_FEAST : FEAST; g.stolen += n; g.nightStolen += n; emit(g, 'feast', { x: a.x, y: a.y, points: n }); return finish(g, 'feast'); }
-    emit(g, 'pit', { x: a.x, y: a.y, points: 0 }); return finish(g, 'caught');
+    emit(g, 'pit', { x: a.x, y: a.y, points: 0 });
+    if (--g.lives > 0) { g.phase = 'slip'; g.phaseT = 0; g.dealt = false; emit(g, 'slip', {}); return; }
+    return finish(g, 'caught');
   }
   if (!right) { emit(g, wolf ? 'wolfinfold' : 'sheepinpit', { x: a.x, y: a.y }); return mistake(g, a, wolf ? 'fold' : 'pit'); }
   if (wolf && a.alpha) { // the alpha climbs out once

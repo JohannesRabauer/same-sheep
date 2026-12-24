@@ -37,10 +37,10 @@ function show(node, dim = false, focus = true) {
 const hide = () => { panel.hidden = true; panel.replaceChildren(); document.activeElement?.blur?.(); };
 
 /** A strip of moonlit meadow with animals and their shadows. */
-function strip(kinds, w = 300, hh = 100, scale = 1) {
+function strip(kinds, w = 360, hh = 112, scale = 1) {
   const c = h('canvas', { 'aria-hidden': 'true' }); c.width = w * 2; c.height = hh * 2; const x = c.getContext('2d'); x.scale(2, 2);
   kinds.forEach((k, i) => {
-    const cx = w * (i + 0.5) / kinds.length - 16 * scale, cy = hh - 9;
+    const cx = w * (i + 0.5) / kinds.length - 20 * scale, cy = hh - 9;
     x.save(); x.translate(cx, cy); x.scale(scale, scale);
     x.save(); x.transform(1, 0, -0.62, 1.32, 0, 0); x.fillStyle = INK; x.fill(shadowPath(k)); x.restore();
     drawSheep(x, PAL.lit, 0); x.restore();
@@ -86,7 +86,7 @@ function goalsScreen() {
 }
 function helpScreen(back) {
   show(h('div', { class: 'card wideish' }, h('h2', {}, tr('help')),
-    h('div', { class: 'legend' }, ...[['sheep', 'legendSheep'], ['wolf', 'legendWolf'], ['ram', 'legendRam']].map(([k, t]) => h('div', {}, strip([k], 130, 106, 1), tr(t)))),
+    h('div', { class: 'legend' }, ...[['sheep', 'legendSheep'], ['wolf', 'legendWolf'], ['ram', 'legendRam']].map(([k, t]) => h('div', {}, strip([k], 150, 112, 1), tr(t)))),
     h('ol', { class: 'helps' }, ...[1, 2, 3, 4, 5].map((i) => h('li', {}, tr('help' + i)))),
     h('h3', {}, tr('helpKeysTitle')), h('p', {}, tr('helpKeysTouch')), h('p', {}, tr('helpKeysMouse')), h('p', {}, tr('helpKeysKeys')), btn(tr('back'), back, 'main')), true);
 }
@@ -223,6 +223,7 @@ function react(e) {
     case 'feast': r.jolt(14); s('howl', 0.2); r.text(e.x, e.y, tr('popFeast', { n: e.points }), '#ff8a6b', true); break;
     case 'bitefail': if (mode === 'hunt') { say(tr({ cool: 'biteCool', light: 'biteLight', far: 'biteFar' }[e.why]), 0.9); s('no'); } break; // between two players this stays secret
     case 'bite': if (mode === 'hunt') s('tap'); break;
+    case 'slip': g.slipT = 5.5; break;
     case 'done': if (e.why === 'dawn') s('dawn'); if (e.why === 'caught') s('clear'); endT = 1.9; break;
     case 'over': endT = 0.5; break;
     case 'won': endT = 0.7; break;
@@ -236,9 +237,10 @@ function setHint(text, hot = false) { if (hint.textContent !== text && text) hin
 function hints(dt) {
   if (screen !== 'play' || paused || !panel.hidden) return setHint('');
   if (g.phase === 'replay') return replayCard();
+  if (g.phase === 'slip') return setHint(tr('slip'));
   if (g.phase !== 'play') return setHint('');
   if (msg) { msg.t -= dt; if (msg.t > 0) return setHint(msg.text); msg = null; }
-  if (mode === 'hunt') return setHint(g.nightT < 4 ? tr('huntShows') : '');
+  if (mode === 'hunt') return setHint(g.nightT < 4 || g.slipT > 0 ? tr('huntShows') : '');
   if (mode === 'duel') return setHint('');
   if (g.night <= 3 && g.animals.some((a) => a.alarm > 0)) return setHint(tr('hintAlarm'), true);
   if (g.night > 1 || get('runs', 0) > 3) return setHint('');
@@ -259,13 +261,13 @@ function bars() {
   biteHunt();
   if (!play) return;
   const free = g.animals.filter((a) => a.state === 'free'), w = free.filter((a) => a.kind === 'wolf').length, sh = free.length - w;
-  const key = [g.night, g.hearts, w, sh, g.score, g.streak, g.stolen, mode, getLang(), match?.round].join();
+  const key = [g.night, g.hearts, w, sh, g.score, g.streak, g.stolen, g.lives, mode, getLang(), match?.round].join();
   if (key !== hudKey) {
     hudKey = key;
     $('h-night').textContent = mode === 'duel' ? tr('duelRound', { n: match.round }) : tr('night', { n: g.night });
     const hearts = $('h-hearts'); hearts.hidden = !solo; hearts.setAttribute('aria-label', tr('hearts', { n: g.hearts }));
     hearts.replaceChildren(...Array.from({ length: MAX_HEARTS }, (_, i) => { const s = icon('heart'); if (i >= g.hearts) s.setAttribute('class', 'off'); return s; }));
-    for (const [id, n, ic, t] of [['h-wolves', w, 'wolf', 'wolvesLeft'], ['h-sheep', sh, 'sheep', 'sheepLeft']]) { const e = $(id); e.hidden = id === 'h-wolves' && !solo; e.replaceChildren(icon(ic), String(n)); e.setAttribute('aria-label', tr(t, { n })); }
+    for (const [id, n, ic, t] of [['h-wolves', solo ? w : g.lives, 'wolf', solo ? 'wolvesLeft' : 'wolfLives'], ['h-sheep', sh, 'sheep', 'sheepLeft']]) { const e = $(id); e.replaceChildren(icon(ic), String(n)); e.setAttribute('aria-label', tr(t, { n })); }
     $('h-score').textContent = solo ? num(g.score) : mode === 'hunt' ? tr('huntQuota', { n: g.nightStolen, m: huntQuota(g.night) }) : tr('stolenLabel', { n: g.stolen });
     const m = $('h-mult'); m.hidden = !solo || multiplier(g) < 2; m.textContent = tr('streak', { n: multiplier(g) });
   }
@@ -318,7 +320,7 @@ function tick(now) {
     if (screen === 'play') { ambience(dt); tinkle -= dt; if (g.bell !== null && tinkle <= 0 && g.phase === 'play') { const a = g.animals[g.bell]; if (a.state === 'free' && Math.hypot(a.vx, a.vy) > 40) sfx.tinkle(); tinkle = 0.45; } }
   }
   const first = mode === 'solo' && g.night === 1 && g.nightT < g.cfg.reveal + 0.4 && get('runs', 0) <= 3;
-  const point = mode === 'hunt' && g.nightT < 4 || g.phase === 'done' ? (a) => a.me : first && g.nightT > 0.5 ? (a) => a.kind === 'wolf' : null;
+  const point = mode === 'hunt' && (g.nightT < 4 || g.slipT > 0) || g.phase === 'done' ? (a) => a.me : first && g.nightT > 0.5 ? (a) => a.kind === 'wolf' : null;
   r.draw(g, { alpha: paused || hold > 0 ? 1 : acc / STEP, dt: paused ? 0 : dt, hideAnimals: g.phase === 'card', point, aim: screen === 'play' && (mode === 'solo' || mode === 'duel') && !input.useKeys ? input.aim(g) : null });
   hints(dt); bars();
 }
@@ -329,6 +331,7 @@ function advance() {
     const known = g.cfg.news !== 'mix' && seen.includes(g.cfg.news) && get('runs', 0) > 2;
     if (g.phaseT > (known ? 2.6 : cardTime(g))) startPlay(g);
   }
+  if (g.slipT > 0) g.slipT -= STEP;
   const was = g.phase, inp = mode === 'demo' ? ai.update(g, STEP) : input.read(g);
   if (mode === 'hunt') { const s = ai.update(g, STEP); inp.target = s.target; }
   if (g.phase === 'card' && mode !== 'solo') { g.phaseT += STEP; return; }

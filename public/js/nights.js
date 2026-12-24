@@ -3,7 +3,7 @@ export const LAST_STORY_NIGHT = 10;
 
 // mods: hungry, lantern, rams, fog, lambs, copycat, storm, swap, alpha
 const STORY = [
-  { sheep: 5, wolves: 1, patches: 3, radius: 150, time: 60, reveal: 3.6, mingle: 0, mods: [], news: 'first' },
+  { sheep: 4, wolves: 1, patches: 3, radius: 155, time: 60, reveal: 3.6, mingle: 0, mods: [], news: 'first' },
   { sheep: 6, wolves: 1, patches: 3, radius: 145, time: 55, reveal: 2.8, mingle: 1.2, mods: ['hungry'], news: 'hungry' },
   { sheep: 6, wolves: 2, patches: 2, radius: 135, time: 60, reveal: 2.6, mingle: 1.8, mods: ['hungry', 'lantern'], news: 'lantern' },
   { sheep: 7, wolves: 2, patches: 3, radius: 135, time: 60, reveal: 2.6, mingle: 2, mods: ['hungry', 'rams'], news: 'rams' },
