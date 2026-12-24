@@ -76,7 +76,7 @@ export const OWN = {
   de: {
     pageTitle: 'Same Sheep: Nur der Schatten verrät den Wolf',
     tagline: 'Ein paar deiner Schafe sind Wölfe. Nur der Schatten verrät sie.',
-    hunt: 'Sei der Wolf', back: 'Zurück', bestLine: 'Rekord {n}', startAt: 'Ab Nacht {n}', lang: 'Sprache', restart: 'Von vorn',
+    hunt: 'Sei der Wolf', back: 'Zurück', bestLine: 'Rekord {n}', startAt: 'Ab Nacht {n}', lang: 'Sprache', restart: 'Neu starten',
     field: 'Nächtliche Wiese mit Schafen, Hund, Stall und Grube', chooseDog: 'Dein Hund', locked: 'noch nicht da', prevDog: 'Voriger Hund', nextDog: 'Nächster Hund',
     dog_fly: 'Fly', dog_bruno: 'Bruno', dog_nell: 'Nell', dog_jack: 'Jack',
     dogText_fly: 'Bellt, und alle um sie herum springen weg.', dogText_bruno: 'Trägt eine Lampe am Halsband: Licht auch ohne Mond.',
