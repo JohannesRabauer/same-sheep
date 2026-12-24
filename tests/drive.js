@@ -11,7 +11,7 @@
   window.auto = async (skill, until, max = 60000) => {
     const ai = new G.Shepherd(skill, 7), log = []; let lt = G.g.t, lp = ''; skip = 8;
     for (let i = 0; i < max; i++) {
-      const g = G.g; if (g.phase === 'card') { const b = document.querySelector('.card .main'); if (b && g.phaseT > 0.5) b.click(); }
+      const g = G.g; if (g.phase === 'card') { const b = document.querySelector('.gifts button') || document.querySelector('.gs-card .main'); if (b) { b.click(); } }
       const m = ai.update(g, Math.max(0, g.t - lt)); lt = g.t; const p = m.target || g.dog; send('pointermove', p.x, p.y); if (m.act) send('pointerdown', p.x, p.y);
       fr(); const k = G.screen + g.night + g.phase; if (k !== lp) { lp = k; log.push([k, g.t | 0, g.hearts, g.score].join(' ')); }
       if (until(G.g, G)) break;

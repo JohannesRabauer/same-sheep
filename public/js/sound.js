@@ -48,6 +48,8 @@ export const sfx = {
   howl(v = 0.13) { tone(290, 1.5, { to: 520, v, attack: 0.3, vib: 5, vibF: 5 }); tone(292, 1.5, { type: 'triangle', to: 515, v: v * 0.5, attack: 0.3 }); },
   alarm() { sfx.bleat(1.5, 0.16); tone(740, 0.12, { type: 'square', v: 0.05, at: 0.1 }); tone(740, 0.12, { type: 'square', v: 0.05, at: 0.3 }); },
   saved() { [3, 5, 6].forEach((k, i) => tone(note(k), 0.22, { type: 'triangle', v: 0.13, at: i * 0.06 })); },
+  honk() { for (const at of [0, 0.17, 0.32]) tone(360, 0.15, { type: 'sawtooth', to: 290, v: 0.2, at, lp: 900 }); },
+  gust() { hiss(2.1, { v: 0.16, f: 320, to: 900, q: 0.8 }); },
   star() { for (let i = 0; i < 9; i++) tone(note(i, 784), 0.4, { v: 0.055, at: i * 0.075 }); },
   thunder() { hiss(1.7, { v: 0.3, f: 170, to: 50, type: 'lowpass', at: 0.55 }); hiss(0.5, { v: 0.06, f: 2600, to: 900 }); },
   lantern() { hiss(0.2, { v: 0.12, f: 2400 }); tone(523, 0.6, { v: 0.12, at: 0.04 }); tone(784, 0.7, { v: 0.09, at: 0.12 }); },

@@ -1,12 +1,13 @@
-import { createGame, step, STEP, startPlay, biteTarget, goOn, nextHunt, huntQuota } from '../public/js/sim.js';
+import { createGame, step, STEP, startPlay, biteTarget, goOn, nextHunt, huntQuota, takeGift } from '../public/js/sim.js';
 import { Shepherd, huntSkill } from '../public/js/ai.js';
 
-export function playSolo(bot, seed, { layout = 'wide', dog = 'fly', maxTime = 900, night = 1, endless = false } = {}) {
-  const g = createGame({ seed, layout, dog, night });
-  const ai = bot === 'idle' ? { update: () => ({ skip: true }) } : bot === 'sweep' ? sweeper() : new Shepherd(bot, seed + 99);
+export function playSolo(bot, seed, { layout = 'wide', dog = 'fly', maxTime = 900, night = 1, endless = false, motto = null, checkpoint = false } = {}) {
+  const g = createGame({ seed, layout, dog, night, motto, checkpoint });
+  const ai = bot === 'idle' ? { update: (g) => { if (g.offer) takeGift(g, g.offer[0]); return { skip: true }; } } : bot === 'sweep' ? sweeper() : new Shepherd(bot, seed + 99);
   const lost = {};
   while (g.phase !== 'over' && g.t < maxTime) {
     if (g.phase === 'won') { if (!endless) break; goOn(g); }
+    if (g.offer && bot !== 'idle') takeGift(g, g.offer[seed % g.offer.length]);
     step(g, ai.update(g, STEP));
     for (const e of g.events) if (['eaten', 'wolfinfold', 'sheepinpit', 'dawnloss'].includes(e.type)) lost[e.type] = (lost[e.type] || 0) + (e.cost || 1);
     g.events.length = 0;

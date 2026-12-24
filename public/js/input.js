@@ -1,7 +1,7 @@
 // Turns mouse, touch and keys into the plain input object the rules expect.
 export class Input {
   constructor(el, pad, r) {
-    this.r = r; this.keys = new Set(); this.mode = 'solo'; this.touch = matchMedia('(pointer: coarse)').matches; this.moved = false;
+    this.r = r; this.keys = new Set(); this.mode = 'solo'; this.touch = matchMedia('(pointer: coarse)').matches; this.moved = false; this.wolfIs = 2; this.across = false; // across: the shepherd sits at the top edge
     this.ptr = null; this.mouse = null; this.edge = {}; this.stick = null; this.wolfVec = { x: 0, y: 0 };
     addEventListener('pointerdown', (e) => { // laptops with a touch screen: follow what is really used
       const t = e.pointerType !== 'mouse'; if (t === this.touch || (!t && this.mode === 'duel')) return;
@@ -30,7 +30,11 @@ export class Input {
       if (/^(Arrow|Space|Enter)/.test(e.code) && this.live) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
-      if (/^(Arrow|Key[WASD])/.test(e.code)) { this.useKeys = true; this.moved = true; }
+      const herds = this.mode !== 'duel' || (this.wolfIs === 2 ? /^Key[WASD]/ : /^Arrow/).test(e.code); // the wolf's keys must not take the mouse away from the shepherd
+      if (/^(Arrow|Key[WASD])/.test(e.code)) { this.moved = true; if (herds) this.useKeys = true; }
+      if (this.mode === 'duel') { // player 1 always has the left keys, player 2 the right ones, whatever the role
+        const n = e.code === 'Space' ? 1 : /Enter/.test(e.code) ? 2 : 0; if (n) this.edge[n === this.wolfIs ? 'bite' : 'act'] = true; return;
+      }
       if (e.code === 'Space') { this.edge.skip = true; if (this.mode === 'hunt') this.edge.bite = true; else this.edge.act = true; }
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (this.mode === 'solo') this.edge.skip = true; else { this.edge.bite = true; this.edge.skip = true; } }
     });
@@ -47,7 +51,7 @@ export class Input {
   aim(g) { // where the pointer sends the dog; on touch a little above the finger, so it stays visible
     const p = this.ptr || (this.useKeys ? null : this.mouse); if (!p) return null;
     const w = this.r.toWorld(p.x, p.y);
-    if (this.ptr && !this.ptr.mouse) { const room = Math.min(1, Math.max(0, (g.H - w.y) / 130)); w.y -= (46 / this.r.s) * room; }
+    if (this.ptr && !this.ptr.mouse) { const room = Math.min(1, Math.max(0, (this.across ? w.y : g.H - w.y) / 130)); w.y += (this.across ? 46 : -46) / this.r.s * room; }
     return { x: Math.max(20, Math.min(g.W - 20, w.x)), y: Math.max(24, Math.min(g.H - 14, w.y)) };
   }
   read(g) {
@@ -58,7 +62,7 @@ export class Input {
       if (!wolf && this.ptr && me) { const w = this.r.toWorld(this.ptr.x, this.ptr.y), dx = w.x - me.x, dy = w.y - me.y, m = Math.hypot(dx, dy); if (m > 26) { const s = Math.min(1, m / 170); wolf = { x: dx / m * s, y: dy / m * s }; } }
       return { wolf, bite: e.bite, skip: e.skip };
     }
-    const duel = this.mode === 'duel', dir = this.dir(true, !duel);
-    return { dir, target: dir ? null : this.aim(g), act: e.act, skip: e.skip, wolf: duel ? this.dir(false, true) || this.wolfVec : null, bite: duel && e.bite };
+    const duel = this.mode === 'duel', left = this.wolfIs === 1, dir = duel ? this.dir(!left, left) : this.dir(true, true);
+    return { dir, target: dir ? null : this.aim(g), act: e.act, skip: e.skip, wolf: duel ? this.dir(left, !left) || this.wolfVec : null, bite: duel && e.bite };
   }
 }

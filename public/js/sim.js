@@ -14,10 +14,17 @@ export const DUEL_SHEEP = 9;
 export const FEAST = 3;      // what a wolf in the fold is worth between two players
 export const WOLF_LIVES = 2; // a hidden player may slip away once
 export const HUNT_FEAST = 2; // and against the computer
+export const HOLD = 4;       // the dog still sleeps while the hidden player finds out who they are
+export const LAST_HUNGER = 20; // seconds before dawn in which a hidden wolf may bite twice as often
+/** Chosen between nights. Each one changes how you play, none is a bigger number. */
+export const GIFTS = ['goose', 'leader', 'post', 'flies', 'wool', 'rested'];
+export const giftNight = (n) => n % 3 === 0; // the card before nights 3, 6, 9 ... offers two
 
 const LAYOUTS = { wide: { W: 1200, H: 680 }, tall: { W: 700, H: 1100 } };
+const driven = (g) => (g.mode === 'solo' ? 0.25 : 0.12); // how close the dog must be for an animal to jump into the pit
 const PEN_DEPTH = 120, PEN_HALF = 84, WING = 58;
 const CREEP_R = 122, RUN_R = 200, DOG_SPEED = 440; // a creeping dog moves one animal, a running dog moves the flock
+export const GLOW = 185;     // light round the dog in a new-moon night
 const REACH = 66;            // a wolf this close can bite
 
 export function makeRng(seed) {
@@ -55,13 +62,13 @@ function penWalls(p) {
 }
 
 /** mode: 'solo' | 'duel' (second player is the wolf) | 'hunt' (you are the wolf, computer herds) */
-export function createGame({ seed = 1, layout = 'wide', mode = 'solo', dog = 'fly', night = 1, round = 1 } = {}) {
+export function createGame({ seed = 1, layout = 'wide', mode = 'solo', dog = 'fly', night = 1, round = 1, motto = null, target = null, checkpoint = false } = {}) {
   const g = {
     seed, layout, mode, dogKind: dog, ...LAYOUTS[layout],
     rng: makeRng(seed), t: 0, events: [],
     hearts: MAX_HEARTS, score: 0, streak: 0, bestStreak: 0, won: false,
-    night: night - 1, startNight: night, round,
-    stats: { wolves: 0, sheep: 0, perfect: 0, saves: 0, hot: 0, longMemory: 0, lampWolves: 0, trio: 0, acts: 0, lost: 0 },
+    night: night - 1, startNight: night, round, motto, target, checkpoint, gifts: [], offer: null, sorted: 0, wrongs: 0,
+    stats: { wolves: 0, sheep: 0, perfect: 0, saves: 0, hot: 0, longMemory: 0, lampWolves: 0, trio: 0, acts: 0, lost: 0, packNights: 0 },
     stolen: 0, nightStolen: 0, lives: WOLF_LIVES, result: null, lost: null,
     phase: 'card', phaseT: 0,
   };
@@ -86,32 +93,38 @@ function nextNight(g) {
   g.night++; g.lives = WOLF_LIVES;
   const rng = makeRng((g.seed ^ Math.imul(g.night, 0x9e3779b1)) + g.round * 7919);
   g.rng = rng;
-  const cfg = g.cfg = g.mode === 'solo' ? nightConfig(g.night, rng) : duelConfig(g);
+  const cfg = g.cfg = g.mode === 'solo' ? nightConfig(g.night, rng, g.motto) : duelConfig(g);
   const has = (m) => cfg.mods.includes(m);
   g.mods = cfg.mods;
   g.pens = makePens(g.layout, has('swap'));
   g.walls = [...penWalls(g.pens.fold), ...penWalls(g.pens.pit)];
-  g.phase = 'card'; g.phaseT = 0; g.nightT = 0; g.mistakes = 0; g.nightStolen = 0;
+  g.phase = 'card'; g.phaseT = 0; g.nightT = 0; g.last = false; g.mistakes = 0; g.nightStolen = 0;
   g.moon = 0; g.flash = 0; g.flashAge = 9; g.replay = null; g.freeze = 0; g.panic = 0;
   g.starAt = g.mode === 'solo' && g.night > 1 && !has('storm') ? 14 + rng() * 14 : Infinity;
   g.boltAt = has('storm') ? 1.2 : Infinity;
-  g.lantern = has('lantern') ? makeLantern(g) : null;
+  g.lantern = has('lantern') ? makeLantern(g, rng) : gift(g, 'post') ? makeLantern(g) : null;
+  if (g.lantern) g.lantern.long = has('lantern') && gift(g, 'post') ? 14 : 7;
+  g.goose = gift(g, 'goose') ? { ready: true, t: 0 } : null; g.gustAt = has('wind') ? 6 : Infinity; g.gust = 0; g.lateAt = has('late') ? 13 : Infinity;
+  g.hold = g.mode === 'solo' ? 0 : HOLD; g.biteCool = g.biteWait = g.hold;
+  g.offer = g.mode === 'solo' && (g.night === g.startNight ? g.checkpoint : giftNight(g.night)) ? offerGifts(g) : null;
   g.fold = []; g.pit = []; g.recentFold = [];
 
   // Drifting holes in the clouds: each is three overlapping circles.
-  const wind = rng() * Math.PI * 2, W = g.W, H = g.H;
+  const sky = g.mode === 'duel' ? makeRng(g.seed ^ 0x5bd1e995) : rng; // both rounds of a duel get the same moonlight
+  const wind = sky() * Math.PI * 2, W = g.W, H = g.H;
   g.wind = { x: Math.cos(wind), y: Math.sin(wind) * 0.7 };
   g.patches = [];
   for (let i = 0; i < cfg.patches; i++) {
     const f = (i + 0.5) / cfg.patches;
-    const along = g.layout === 'wide' ? { x: W * (0.12 + 0.76 * f), y: H * (0.22 + 0.56 * rng()) }
-      : { x: W * (0.22 + 0.56 * rng()), y: H * (0.12 + 0.76 * f) };
-    const turn = rng() * 6.28;
+    const along = g.layout === 'wide' ? { x: W * (0.12 + 0.76 * f), y: H * (0.22 + 0.56 * sky()) }
+      : { x: W * (0.22 + 0.56 * sky()), y: H * (0.12 + 0.76 * f) };
+    const turn = sky() * 6.28;
     g.patches.push({
-      ...along, r: cfg.radius * (0.9 + rng() * 0.2), speed: 20 + rng() * 14, wob: rng() * 6.28,
-      lobes: [0, 1, 2].map((k) => ({ a: turn + k * 2.1, d: 0.42, s: 0.72 + rng() * 0.16 })),
+      ...along, r: cfg.radius * (0.9 + sky() * 0.2), speed: 20 + sky() * 14, wob: sky() * 6.28,
+      lobes: [0, 1, 2].map((k) => ({ a: turn + k * 2.1, d: 0.42, s: 0.72 + sky() * 0.16 })),
     });
   }
+  if (gift(g, 'flies')) g.patches.push({ x: W / 2, y: H / 2, r: 84, speed: 0, wob: 0, flies: true, lobes: [{ a: 0, d: 0, s: 1 }] });
   g.fogs = [];
   if (has('fog')) {
     for (let i = 0; i < 3; i++) g.fogs.push({ x: rng() * W, y: rng() * H, r: 175 + rng() * 45, vx: -g.wind.x * 26 + (rng() - 0.5) * 16, vy: -g.wind.y * 26 + (rng() - 0.5) * 16 });
@@ -124,12 +137,28 @@ function nextNight(g) {
   g.bell = null; g.lamp = 0;
 }
 const lerp = (a, b, t) => a + (b - a) * t;
+export const gift = (g, k) => g.gifts.includes(k);
+function offerGifts(g) {
+  const left = GIFTS.filter((k) => !g.gifts.includes(k)), out = [], rng = makeRng(g.seed + g.night * 101); // own dice: the flock stays the same for everybody
+  while (out.length < 2 && left.length) out.push(left.splice(Math.floor(rng() * left.length), 1)[0]);
+  return out.length ? out : null;
+}
+/** Takes one of the offered gifts; it already counts for the night on the card. */
+export function takeGift(g, k) {
+  if (g.phase !== 'card' || !g.offer?.includes(k)) return;
+  g.offer = null; g.gifts.push(k);
+  if (k === 'goose') g.goose = { ready: true, t: 0 };
+  if (k === 'leader') chooseLeader(g);
+  if (k === 'post') { if (g.lantern) g.lantern.long = 14; else { g.lantern = makeLantern(g); g.lantern.long = 7; } }
+  if (k === 'flies') g.patches.push({ x: g.W / 2, y: g.H / 2, r: 84, speed: 0, wob: 0, flies: true, lobes: [{ a: 0, d: 0, s: 1 }] });
+}
+function chooseLeader(g) { const s = g.animals.find((a) => a.kind === 'sheep' && !a.lamb && a.state === 'free'); g.leader = s ? s.id : null; }
 
-function makeLantern(g) {
-  const s = g.rng() < 0.5 ? -1 : 1;
+function makeLantern(g, rng = makeRng(g.seed + g.night)) {
+  const s = rng() < 0.5 ? -1 : 1;
   const x = g.layout === 'wide' ? g.W / 2 : g.W / 2 + s * 190;
   const y = g.layout === 'wide' ? g.H / 2 + s * 170 : g.H / 2;
-  return { x, y, r: 150, on: 0, cool: 0 };
+  return { x, y, r: 150, on: 0, cool: 0, long: 7 };
 }
 
 function spawnFlock(g, has) {
@@ -149,7 +178,7 @@ function spawnFlock(g, has) {
       x, y, vx: 0, vy: 0, face: rng() < 0.5 ? -1 : 1, fear: 0, state: 'free',
       wt: rng() * 2, wx: 0, wy: 0, hunger: 5 + rng() * 5, bite: 0, prey: -1, alarm: 0,
       light: 0, litFor: 0, seenAt: -99, seenLamp: false, track: [], step: rng() * 6, shove: 0, sx: 0, sy: 0,
-      me: false, nudge: 0, vanish: 0,
+      me: false, nudge: 0, vanish: 0, near: 1,
     });
   }
   // Shuffle who is what, so position in the list says nothing.
@@ -170,10 +199,16 @@ function spawnFlock(g, has) {
   if (has('rams')) sheep.slice(0, 2).forEach((s) => { s.kind = 'ram'; });
   if (has('lambs')) sheep.slice(-2).forEach((s) => { s.lamb = true; });
   g.animals = list;
+  if (has('late')) { // the last of the flock are still in the wood: one wolf and two others
+    const tail = [wolves[wolves.length - 1], ...sheep.filter((o) => !o.lamb).slice(-2)];
+    for (const o of tail) o.state = 'late';
+  }
+  g.leader = null; if (gift(g, 'leader')) chooseLeader(g);
 }
 
 export function startPlay(g) {
   if (g.phase !== 'card') return;
+  if (g.offer) takeGift(g, g.offer[0]); // nobody chose: the first one comes along
   g.phase = 'play'; g.phaseT = 0;
   g.moon = g.cfg.reveal > 0 ? 1 : 0;
   emit(g, 'night', { night: g.night });
@@ -194,6 +229,7 @@ export function lightAt(g, x, y) {
   for (const f of g.fogs) l *= smooth(f.r * 0.6, f.r, hyp(f.x - x, f.y - y));
   if (g.lantern && g.lantern.on > 0) l = Math.max(l, 1 - smooth(g.lantern.r * 0.82, g.lantern.r, hyp(g.lantern.x - x, g.lantern.y - y)));
   if (g.lamp > 0) l = Math.max(l, 1 - smooth(180, 215, hyp(g.dog.x - x, g.dog.y - y)));
+  if (g.mods.includes('newmoon')) l = Math.max(l, 1 - smooth(GLOW * 0.84, GLOW, hyp(g.dog.x - x, g.dog.y - y)));
   return Math.max(l, g.moon);
 }
 
@@ -205,7 +241,7 @@ export function step(g, input = {}) {
   g.t += STEP; g.phaseT += STEP;
   switch (g.phase) {
     case 'card':
-      if ((g.phaseT > 0.35 && (input.skip || input.act)) || g.phaseT > cardTime(g)) startPlay(g);
+      if (g.phaseT > 0.35 && !g.offer && (input.skip || input.act)) startPlay(g); // cards wait until you have read them
       return;
     case 'replay':
       if ((g.phaseT > 0.5 && (input.skip || input.act)) || g.phaseT > 3) endReplay(g);
@@ -227,22 +263,21 @@ export function step(g, input = {}) {
     default: return; // won, over, done: nothing moves until the caller acts
   }
   g.nightT += STEP;
+  if (g.mode === 'duel' && !g.last && g.cfg.time - g.nightT < LAST_HUNGER) { g.last = true; emit(g, 'hunger'); }
   moveSky(g); stepMoon(g); stepDog(g, input); stepAnimals(g, input);
   if (g.mode === 'solo') stepHunger(g); else stepPlayerWolf(g, input);
   stepSeen(g); capture(g);
   if (g.phase === 'play' && g.nightT >= g.cfg.time) startDawn(g);
 }
 
-export function cardTime(g) {
-  return g.mode === 'solo' && g.night > LAST_STORY_NIGHT ? 3.5 : Infinity; // new things wait until you have read them
-}
-
 function moveSky(g) {
   const { W, H } = g;
+  const race = g.gust > 0 ? 5 : 1;
   for (const p of g.patches) {
+    if (p.flies) { p.wob += STEP * 0.35; p.x = W / 2 + Math.cos(p.wob) * W * 0.24; p.y = H / 2 + Math.sin(p.wob * 1.7) * H * 0.26; continue; }
     p.wob += STEP * 0.4;
-    p.x += (g.wind.x * p.speed + Math.sin(p.wob) * 9) * STEP;
-    p.y += (g.wind.y * p.speed + Math.cos(p.wob * 0.8) * 9) * STEP;
+    p.x += (g.wind.x * p.speed * race + Math.sin(p.wob) * 9) * STEP;
+    p.y += (g.wind.y * p.speed * race + Math.cos(p.wob * 0.8) * 9) * STEP;
     const m = p.r * 0.55;
     if (p.x < -m) p.x = W + m; else if (p.x > W + m) p.x = -m;
     if (p.y < -m) p.y = H + m; else if (p.y > H + m) p.y = -m;
@@ -260,21 +295,40 @@ function stepMoon(g) {
   g.flashAge += STEP;
   if (g.nightT >= g.starAt) { g.starAt = Infinity; g.flash = 1.5; g.flashAge = -0.9; emit(g, 'star'); }
   if (g.nightT >= g.boltAt) { g.boltAt = g.nightT + 7 + g.rng() * 3; g.flash = 1.25; g.flashAge = -0.7; emit(g, 'storm'); }
+  g.gust = Math.max(0, g.gust - STEP);
+  if (g.nightT >= g.gustAt) { g.gustAt = g.nightT + 9 + g.rng() * 3; g.gust = 2.2; emit(g, 'gust'); }
+  if (g.nightT >= g.lateAt) arrive(g);
+  if (g.goose) g.goose.t = Math.max(0, g.goose.t - STEP);
   const lit = reveal || (g.flashAge >= 0 && g.flashAge < g.flash);
   g.moon = clamp(g.moon + (lit ? 5 : -1.9) * STEP, 0, 1);
   if (g.lantern) {
     const l = g.lantern;
     l.on = Math.max(0, l.on - STEP);
     if (l.on <= 0) l.cool = Math.max(0, l.cool - STEP);
-    if (l.on <= 0 && l.cool <= 0 && hyp(l.x - g.dog.x, l.y - g.dog.y) < 62) { l.on = 7; l.cool = 7; emit(g, 'lantern', { x: l.x, y: l.y }); }
+    if (l.on <= 0 && l.cool <= 0 && hyp(l.x - g.dog.x, l.y - g.dog.y) < 62) { l.on = l.long; l.cool = 7; emit(g, 'lantern', { x: l.x, y: l.y }); }
   }
   g.lamp = Math.max(0, g.lamp - STEP);
   g.freeze = Math.max(0, g.freeze - STEP);
   g.panic = Math.max(0, g.panic - STEP);
 }
 
+/** Latecomers trot out of the wood and look just like all the others. */
+function arrive(g) {
+  g.lateAt = Infinity;
+  const late = g.animals.filter((a) => a.state === 'late'), side = g.rng() < 0.5 ? 0 : 1, wide = g.layout === 'wide';
+  late.forEach((a, i) => {
+    const off = (i - (late.length - 1) / 2) * 78;
+    a.x = wide ? g.W / 2 + off : side ? g.W - 50 : 50; a.y = wide ? (side ? g.H - 40 : 60) : g.H / 2 + off;
+    a.px = a.x; a.py = a.y; a.state = 'free'; a.seenAt = -99; a.track.length = 0;
+    a.shove = 0.9; a.sx = wide ? 0 : side ? -170 : 170; a.sy = wide ? (side ? -170 : 170) : 0;
+  });
+  if (late.length) emit(g, 'late', { x: late[0].x, y: late[0].y });
+}
+const wolvesOut = (g) => g.animals.some((o) => (o.state === 'free' || o.state === 'late') && o.kind === 'wolf');
+
 function stepDog(g, input) {
   const d = g.dog;
+  if (g.hold > 0) { g.hold -= STEP; input = {}; if (g.hold <= 0) emit(g, 'awake', { x: d.x, y: d.y }); }
   let vx = 0, vy = 0;
   if (input.dir && (input.dir.x || input.dir.y)) {
     const m = Math.max(1, hyp(input.dir.x, input.dir.y));
@@ -321,7 +375,7 @@ function act(g) {
     if (best) g.bell = best.id; else used = false;
   } else if (kind === 'jack') g.freeze = 2.6;
   if (!used) { emit(g, 'notready'); return; }
-  d.cool = DOGS[kind].cooldown; d.act = 0.4; g.stats.acts++;
+  d.cool = DOGS[kind].cooldown * (gift(g, 'rested') ? 0.5 : 1); d.wait = d.cool; d.act = 0.4; g.stats.acts++;
   emit(g, 'act', { kind, x: d.x, y: d.y, id: g.bell });
 }
 
@@ -361,6 +415,10 @@ function stepAnimals(g, input) {
     if (mingling || g.panic > 0) { // the shuffle after the moon goes in
       const s = a.id % 2 ? 1 : -1, r = hyp(a.x - cx, a.y - cy) || 1, sp = g.panic > 0 ? 165 : 88;
       vx = (-(a.y - cy) / r * s + (cx - a.x) / 260) * sp; vy = ((a.x - cx) / r * s + (cy - a.y) / 260) * sp;
+    }
+    if (g.leader !== null && a.id !== g.leader && a.fear < 0.5) { // the bell sheep: whoever is close trots after it
+      const l = animals[g.leader], m = hyp(l.x - a.x, l.y - a.y);
+      if (l.state === 'free' && m < 190 && hyp(l.vx, l.vy) > 30) { vx = l.vx * 0.8 + (l.x - a.x) * 0.25; vy = l.vy * 0.8 + (l.y - a.y) * 0.25; }
     }
     if (a.kind === 'wolf' && g.mode === 'solo' && a.fear < 0.2 && !mingling) {
       if (a.copy) {
@@ -403,6 +461,11 @@ function stepAnimals(g, input) {
       const pull = -side / p.half * 95 * Math.min(1, a.fear * 1.6);
       vx += -p.ny * pull; vy += p.nx * pull;
     }
+    a.near = near;
+    if (near < driven(g)) { // at the edge of the pit everybody digs their heels in, unless the dog itself is behind them
+      const p = g.pens.pit, rx = a.x - p.x, ry = a.y - p.y, out = rx * p.nx + ry * p.ny;
+      if (out < 62 && Math.abs(rx * -p.ny + ry * p.nx) < p.half + 20) { const v = vx * p.nx + vy * p.ny, stop = 60 - Math.min(0, v); vx += p.nx * stop; vy += p.ny * stop; }
+    }
     vx += px; vy += py;
     // Along a wall an animal slips sideways, it never gets stuck.
     const wall = 64;
@@ -416,6 +479,7 @@ function stepAnimals(g, input) {
     const awayX = dx >= 0 ? 1 : -1, awayY = dy >= 0 ? 1 : -1;
     [vx, vy] = slide(a.x, g.W, vx, vy, awayY);
     [vy, vx] = slide(a.y, g.H, vy, vx, awayX);
+    if (g.gust > 0) { vx += g.wind.x * 80; vy += g.wind.y * 80; }
     if (a.shove > 0) { a.shove -= STEP; vx += a.sx; vy += a.sy; }
     if (a.lamb) { vx *= 0.88; vy *= 0.88; }
     if (g.freeze > 0) { vx = px * 0.3; vy = py * 0.3; }
@@ -453,7 +517,7 @@ function stepHunger(g) {
   const free = g.animals.filter((a) => a.state === 'free');
   for (const a of free) a.alarm = 0;
   if (!g.mods.includes('hungry')) return;
-  const biteTime = Math.max(1.5, 2.9 - g.night * 0.12);
+  const biteTime = Math.max(1.5, 2.9 - g.night * 0.12) * (gift(g, 'wool') ? 2 : 1);
   for (const w of free) {
     if (w.kind !== 'wolf') continue;
     const dog = hyp(w.x - g.dog.x, w.y - g.dog.y);
@@ -498,6 +562,7 @@ function stepPlayerWolf(g, input) {
     if (a.vanish <= 0) { // the theft shows only now, when the wolf has had time to walk on
       a.vanish = 0; a.state = 'gone'; g.stolen++; g.nightStolen++; g.panic = 0.9; g.lastTheft = { x: a.x, y: a.y };
       emit(g, 'stolen', { x: a.x, y: a.y });
+      if (beaten(g)) return finish(g, 'beaten');
       if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) return finish(g, 'empty');
     }
   }
@@ -506,9 +571,12 @@ function stepPlayerWolf(g, input) {
     if (w.light > 0.4) { emit(g, 'bitefail', { why: 'light' }); return; }
     const s = biteTarget(g);
     if (!s) { emit(g, 'bitefail', { why: 'far' }); return; }
-    s.vanish = 1.4; g.biteCool = 6; emit(g, 'bite', {});
+    s.vanish = 1.4; g.biteWait = g.biteCool = g.cfg.time - g.nightT < LAST_HUNGER ? 3.5 : 7; emit(g, 'bite', {});
   }
 }
+
+/** Second round: one more than the other player is enough, the match is over on the spot. */
+const beaten = (g) => g.target !== null && g.stolen > g.target;
 
 export function biteTarget(g) {
   const w = g.animals.find((a) => a.me);
@@ -549,7 +617,7 @@ function deal(g) {
     put.push({ x, y });
     Object.assign(a, { state: 'free', x, y, px: x, py: y, vx: 0, vy: 0, fear: 0, light: 0, litFor: 0, shove: 0, vanish: 0, nudge: 0, face: g.rng() < 0.5 ? -1 : 1 });
   }
-  g.biteCool = 2;
+  g.biteCool = 2; g.biteWait = 2; g.hold = 2.4;
 }
 
 const bonus = (g) => Math.min(5, 1 + Math.floor(g.streak / 4));
@@ -561,6 +629,7 @@ function capture(g) {
     for (const where of ['fold', 'pit']) {
       const p = g.pens[where], rx = a.x - p.x, ry = a.y - p.y;
       if (rx * p.nx + ry * p.ny > -6 || Math.abs(rx * -p.ny + ry * p.nx) > p.half) continue;
+      if (where === 'pit' && a.near < driven(g) && !(a.shove > 0)) { const out = rx * p.nx + ry * p.ny; a.x -= p.nx * (out + 5); a.y -= p.ny * (out + 5); continue; } // jostled, not driven: stays on the rim
       enter(g, a, where);
       break;
     }
@@ -573,11 +642,17 @@ function enter(g, a, where) {
   a.state = where; a.alarm = 0; g[where].push(a.id);
   if (g.mode !== 'solo') {
     if (where === 'fold' && !wolf) { a.vanish = 0; emit(g, 'fold', { x: a.x, y: a.y, points: 0 }); if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) finish(g, 'empty'); return; }
-    if (where === 'pit' && !wolf) { g.stolen++; g.nightStolen++; emit(g, 'wrongpit', { x: a.x, y: a.y }); if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) finish(g, 'empty'); return; }
+    if (where === 'pit' && !wolf) { g.stolen++; g.nightStolen++; emit(g, 'wrongpit', { x: a.x, y: a.y }); if (beaten(g)) return finish(g, 'beaten'); if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) finish(g, 'empty'); return; }
     if (where === 'fold') { const n = g.mode === 'hunt' ? HUNT_FEAST : FEAST; g.stolen += n; g.nightStolen += n; emit(g, 'feast', { x: a.x, y: a.y, points: n }); return finish(g, 'feast'); }
     emit(g, 'pit', { x: a.x, y: a.y, points: 0 });
     if (--g.lives > 0) { g.phase = 'slip'; g.phaseT = 0; g.dealt = false; emit(g, 'slip', {}); return; }
     return finish(g, 'caught');
+  }
+  if (wolf && !right && g.goose?.ready) { // the goose at the gate drives the first wolf of the night back out
+    const p = g.pens.fold; g.goose.ready = false; g.goose.t = 1.6;
+    a.state = 'free'; g.fold.pop(); a.x = p.x + p.nx * 40; a.y = p.y + p.ny * 40; a.shove = 0.5; a.sx = p.nx * 400; a.sy = p.ny * 400;
+    a.seenAt = g.nightT; a.track.length = 0;
+    emit(g, 'goose', { x: a.x, y: a.y }); return;
   }
   if (!right) { emit(g, wolf ? 'wolfinfold' : 'sheepinpit', { x: a.x, y: a.y }); return mistake(g, a, wolf ? 'fold' : 'pit'); }
   if (wolf && a.alpha) { // the alpha climbs out once
@@ -588,7 +663,7 @@ function enter(g, a, where) {
     emit(g, 'alpha', { x: a.x, y: a.y, points: 50 });
     return;
   }
-  g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak);
+  g.sorted++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak);
   const points = (wolf ? 50 : a.lamb ? 30 : 10) * bonus(g);
   g.score += points;
   if (wolf) {
@@ -596,8 +671,8 @@ function enter(g, a, where) {
     if (dark < 4) g.stats.hot++;
     if (dark >= 10) g.stats.longMemory++;
     emit(g, 'pit', { x: a.x, y: a.y, points, dark });
-    if (!g.animals.some((o) => o.state === 'free' && o.kind === 'wolf')) {
-      g.phase = 'clear'; g.phaseT = 0; g.homeIds = g.animals.filter((o) => o.state === 'free').map((o) => o.id);
+    if (!wolvesOut(g)) {
+      settleLate(g); g.phase = 'clear'; g.phaseT = 0; g.homeIds = g.animals.filter((o) => o.state === 'free').map((o) => o.id);
       emit(g, 'clear', { left: g.homeIds.length });
     }
   } else {
@@ -608,7 +683,10 @@ function enter(g, a, where) {
   }
 }
 
+function settleLate(g) { for (const a of g.animals) if (a.state === 'late') a.state = 'gone'; }
+
 function mistake(g, a, why) {
+  if (why !== 'eaten') g.wrongs++;
   g.hearts--; g.mistakes++; g.stats.lost++; g.streak = 0;
   g.lost = { why, night: g.night };
   g.replay = { id: a.id, kind: a.kind, why, track: a.track.slice(), dark: Math.max(0, g.nightT - Math.max(0, a.seenAt)), seen: a.seenAt >= 0 };
@@ -620,8 +698,8 @@ function endReplay(g) {
   if (g.hearts <= 0) { g.phase = 'over'; emit(g, 'over', {}); return; }
   g.phase = 'play';
   const free = g.animals.filter((a) => a.state === 'free');
-  if (!free.some((a) => a.kind === 'wolf')) {
-    g.phase = 'clear'; g.homeIds = free.map((o) => o.id); emit(g, 'clear', { left: free.length });
+  if (!wolvesOut(g)) {
+    settleLate(g); g.phase = 'clear'; g.homeIds = free.map((o) => o.id); emit(g, 'clear', { left: free.length });
   }
 }
 
@@ -669,6 +747,7 @@ function endNight(g) {
     g.stats.perfect++; g.score += 50 * Math.min(10, g.night);
     if (g.hearts < MAX_HEARTS) { g.hearts++; emit(g, 'heart', {}); }
   }
+  if (g.mods.includes('pack')) g.stats.packNights++;
   emit(g, 'nightdone', { night: g.night, perfect: g.mistakes === 0 });
   if (g.night === LAST_STORY_NIGHT && g.startNight === 1 && !g.won) { g.won = true; g.phase = 'won'; emit(g, 'won', {}); return; }
   nextNight(g);
@@ -684,4 +763,4 @@ function finish(g, why) { // duel and hunt
   emit(g, 'done', { why });
 }
 export const huntQuota = (night) => Math.min(6, 3 + Math.floor(night / 2));
-export function nextHunt(g) { nextNight(g); g.result = null; g.biteCool = 0; }
+export function nextHunt(g) { nextNight(g); g.result = null; }
