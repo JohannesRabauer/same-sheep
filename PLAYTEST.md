@@ -13,15 +13,16 @@ How it was played: in the built-in browser at 360x640, 390x844, 844x390 and 1440
 7. **Reading under time pressure.** Cards that explain something new wait for you; known ones start by themselves.
 8. **Praise hidden behind the next card.** "Perfect night" now shows while the flock walks home, and a regained life is on the next card.
 9. **Screens.** The bark button covered a message in the landscape duel, the start screen overflowed at 360x640 with every button unlocked, fog spilled out of the meadow, and a touch laptop did not get the wolf pad. All fixed.
+10. **The dog swung past the pointer** and turned round at every stop. I noticed it only when steering the published page. It now settles cleanly, and a test guards it.
 
 ## Balance (bots, 16 runs each)
 
 | Bot | Median night | Median time |
 |---|---|---|
-| drives everything into the fold | 3 | 1 min 20 s |
-| novice | 5 | 1 min 50 s |
-| fair | 8 to 9 | 3 to 3.5 min |
-| strong | wins night 10 in 31 of 32 runs, then falls around night 15 | 4 min to the win, 8 min in all |
+| drives everything into the fold | 3 | 1 min 30 s |
+| novice | 5 | 2 min |
+| fair | 6 to 7 | 3 min |
+| strong | wins night 10 in 31 of 32 runs, then falls around night 15 | 4.5 min to the win, about 8 min in all |
 
 Doing nothing ends on night 2. The novice bot lasts a little longer than the 30 to 90 seconds in the brief; it steers more steadily than a real beginner.
 

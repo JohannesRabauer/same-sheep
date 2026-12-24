@@ -281,9 +281,9 @@ function stepDog(g, input) {
     vx = input.dir.x / m * DOG_SPEED; vy = input.dir.y / m * DOG_SPEED;
   } else if (input.target) {
     const dx = input.target.x - d.x, dy = input.target.y - d.y, m = hyp(dx, dy);
-    if (m > 3) { const s = Math.min(DOG_SPEED, m * 9); vx = dx / m * s; vy = dy / m * s; }
+    if (m > 3) { const s = Math.min(DOG_SPEED, m * 6); vx = dx / m * s; vy = dy / m * s; }
   }
-  const k = Math.min(1, STEP * 13);
+  const k = Math.min(1, STEP * 18); // quick, and it settles without swinging back
   d.vx += (vx - d.vx) * k; d.vy += (vy - d.vy) * k;
   d.x = clamp(d.x + d.vx * STEP, 26, g.W - 26); d.y = clamp(d.y + d.vy * STEP, 30, g.H - 16);
   for (const p of [g.pens.fold, g.pens.pit]) { // the dog stays out of the pens
@@ -299,7 +299,7 @@ function stepDog(g, input) {
   const push = smooth(110, 330, sp);
   d.push += (push - d.push) * Math.min(1, STEP * (push > d.push ? 12 : 3.5));
   d.run += sp * STEP;
-  if (Math.abs(d.vx) > 25) d.face = d.vx < 0 ? -1 : 1;
+  if (Math.abs(d.vx) > 40) d.face = d.vx < 0 ? -1 : 1;
   d.cool = Math.max(0, d.cool - STEP); d.act = Math.max(0, d.act - STEP);
   if (input.act) act(g);
 }

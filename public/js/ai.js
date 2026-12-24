@@ -113,7 +113,7 @@ export class Shepherd {
       }
     }
     // A slow player's pointer lags behind.
-    const gx = x - d.x, gy = y - d.y, m = hyp(gx, gy) || 1, reach = Math.min(m, 49 * k.speed);
+    const gx = x - d.x, gy = y - d.y, m = hyp(gx, gy) || 1, reach = Math.min(m, 74 * k.speed);
     return { target: { x: d.x + gx / m * reach, y: d.y + gy / m * reach } };
   }
 }

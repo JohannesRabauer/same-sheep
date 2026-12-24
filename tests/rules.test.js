@@ -96,3 +96,8 @@ test('goals, dogs and the daily night', () => {
   assert.deepEqual(dogsFor(0), ['fly']); assert.equal(dogsFor(10).length, 4);
   assert.equal(dailyKey(new Date(2026, 11, 4)), '2026-12-04'); assert.deepEqual(dailySetup('2026-12-04'), dailySetup('2026-12-04')); assert.notEqual(dailySetup('2026-12-04').seed, dailySetup('2026-12-05').seed);
 });
+test('the dog runs to the pointer and stops there without swinging back or turning round', () => {
+  const g = start(); for (const a of g.animals) a.state = 'fold'; g.dog.x = 300; g.dog.y = 500; let max = 0;
+  for (let i = 0; i < 150; i++) { step(g, { target: { x: 700, y: 500 } }); max = Math.max(max, g.dog.x); assert.equal(g.dog.face, 1); }
+  assert.ok(max < 704, String(max)); assert.ok(Math.abs(g.dog.x - 700) < 4);
+});
