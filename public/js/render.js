@@ -141,6 +141,10 @@ export class Renderer {
       c.strokeStyle = '#d8472b'; c.lineWidth = 5; c.beginPath(); c.arc(x, y - 22, 40, -1.57, -1.57 + 6.283 * a.alarm); c.stroke();
     }
     if (g.freeze > 0) { c.strokeStyle = 'rgba(200,226,232,.8)'; c.lineWidth = 2.5; c.setLineDash([5, 7]); c.beginPath(); c.ellipse(x, y - 2, 34, 14, 0, 0, 6.3); c.stroke(); c.setLineDash([]); }
+    if (o.mark && o.mark(a)) { // "that is you": a tight ring and an arrow from above
+      const ay = y - 66 - Math.abs(Math.sin(g.t * 5)) * 8; c.lineWidth = 5; c.strokeStyle = '#f0b429'; c.beginPath(); c.ellipse(x, y - 4, 38, 15, 0, 0, 6.3); c.stroke();
+      c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 7; c.fillStyle = '#f0b429'; c.beginPath(); c.moveTo(x, ay); c.lineTo(x - 17, ay - 24); c.lineTo(x + 17, ay - 24); c.closePath(); c.stroke(); c.fill();
+    }
     if (o.point && o.point(a)) { c.strokeStyle = '#d8472b'; c.lineWidth = 5; c.setLineDash([13, 9]); c.lineDashOffset = -g.t * 30; c.beginPath(); c.ellipse(x + 22, y - 46, 62, 62, 0, 0, 6.3); c.stroke(); c.setLineDash([]); }
   }
 

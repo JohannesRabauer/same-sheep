@@ -1,5 +1,5 @@
 // Goals teach better play; reaching them brings new dogs. Pure functions, no DOM.
-export const DOG_NEEDS = { fly: 0, bruno: 2, nell: 5, jack: 8 };
+export const DOG_NEEDS = { fly: 0, bruno: 3, nell: 6, jack: 10 };
 export const LATE_START_NIGHT = 5;
 
 // Each returns [have, need] from a run summary.

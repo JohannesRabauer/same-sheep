@@ -7,6 +7,11 @@ export const SKILLS = {
   fair: { look: 0.45, swap: 0.18, think: 0.4, careful: 0.6, speed: 0.8, act: false, err: 0.04, sus: 0.6 },
   strong: { look: 0.25, swap: 0.03, think: 0.2, careful: 1, speed: 1, act: true, err: 0, sus: 1 },
 };
+/** The computer shepherd gets better with every night you survive as the wolf. */
+export function huntSkill(night) {
+  const t = Math.min(1, (night - 1) / 7), mix = (a, b) => a + (b - a) * t;
+  return { look: mix(1.2, 0.25), swap: mix(0.6, 0.03), think: mix(1, 0.2), careful: mix(0.1, 1), speed: mix(0.42, 1), act: false, err: 0, sus: mix(0.2, 1) };
+}
 const hyp = (x, y) => Math.sqrt(x * x + y * y); // far faster than Math.hypot
 
 export class Shepherd {
@@ -43,7 +48,7 @@ export class Shepherd {
     if (this.stolen === null) this.stolen = g.stolen;
     if (g.stolen > this.stolen) {
       this.stolen = g.stolen;
-      const e = g.events.findLast?.((x) => x.type === 'stolen');
+      const e = g.lastTheft;
       if (e) for (const a of free) if (hyp(a.x - e.x, a.y - e.y) < 190) sus.set(a.id, (sus.get(a.id) || 0) + 0.55 * k.sus);
     }
     for (const a of free) {
@@ -92,7 +97,7 @@ export class Shepherd {
       to = out < side * 0.8 + 30 ? { x: p.x + p.nx * 190, y: p.y + p.ny * 190 } : { x: p.x - p.nx * 40, y: p.y - p.ny * 40 };
     }
     const dx = a.x - to.x, dy = a.y - to.y, m = hyp(dx, dy) || 1;
-    return this.go(g, a.x + dx / m * 92, a.y + dy / m * 92, a);
+    return this.go(g, a.x + dx / m * 64, a.y + dy / m * 64, a);
   }
 
   go(g, x, y, around) {
@@ -102,9 +107,9 @@ export class Shepherd {
     const t = ((around.x - d.x) * ex + (around.y - d.y) * ey) / (L * L);
     if (t > 0.05 && t < 1) { // run round the animal, not through it
       const cx = d.x + ex * t - around.x, cy = d.y + ey * t - around.y, c = hyp(cx, cy);
-      if (c < 150) {
+      if (c < 120) {
         const s = c > 1 ? 1 : 0, ux = s ? cx / c : -ey / L, uy = s ? cy / c : ex / L;
-        x = around.x + ux * 185; y = around.y + uy * 185;
+        x = around.x + ux * 150; y = around.y + uy * 150;
       }
     }
     // A slow player's pointer lags behind.

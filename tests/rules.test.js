@@ -93,6 +93,6 @@ test('every night of the story brings one new thing, later ones mix', () => {
 });
 test('goals, dogs and the daily night', () => {
   assert.deepEqual(newlyDone({ wolves: 1 }, []), ['wolf']); assert.deepEqual(newlyDone({ wolves: 1 }, ['wolf']), []); assert.equal(nearest({ score: 3900 }, []), 'score'); assert.equal(nearest({}, GOALS), null);
-  assert.deepEqual(dogsFor(0), ['fly']); assert.equal(dogsFor(8).length, 4);
+  assert.deepEqual(dogsFor(0), ['fly']); assert.equal(dogsFor(10).length, 4);
   assert.equal(dailyKey(new Date(2026, 11, 4)), '2026-12-04'); assert.deepEqual(dailySetup('2026-12-04'), dailySetup('2026-12-04')); assert.notEqual(dailySetup('2026-12-04').seed, dailySetup('2026-12-05').seed);
 });

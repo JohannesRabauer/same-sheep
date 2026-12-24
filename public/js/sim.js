@@ -17,7 +17,7 @@ export const HUNT_FEAST = 2; // and against the computer
 
 const LAYOUTS = { wide: { W: 1200, H: 680 }, tall: { W: 700, H: 1100 } };
 const PEN_DEPTH = 120, PEN_HALF = 84, WING = 58;
-const DOG_R = 190, DOG_SPEED = 440;
+const CREEP_R = 122, RUN_R = 200, DOG_SPEED = 440; // a creeping dog moves one animal, a running dog moves the flock
 const REACH = 66;            // a wolf this close can bite
 
 export function makeRng(seed) {
@@ -120,7 +120,7 @@ function nextNight(g) {
   spawnFlock(g, has);
   const away = g.pens.pit;
   const first = g.mode === 'solo' && g.night === 1, wide = g.layout === 'wide'; // night 1: at the edge of the meadow, not in the way
-  g.dog = { x: first && wide ? W * 0.52 : first ? W * 0.12 : lerp(W / 2, away.x, 0.62), y: first && wide ? H * 0.14 : first ? H * 0.52 : lerp(H / 2, away.y, 0.62), vx: 0, vy: 0, face: 1, still: 0, cool: 0, act: 0, run: 0 };
+  g.dog = { x: first && wide ? W * 0.52 : first ? W * 0.12 : lerp(W / 2, away.x, 0.62), y: first && wide ? H * 0.14 : first ? H * 0.52 : lerp(H / 2, away.y, 0.62), vx: 0, vy: 0, face: 1, still: 0, push: 0, cool: 0, act: 0, run: 0 };
   g.bell = null; g.lamp = 0;
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -296,6 +296,8 @@ function stepDog(g, input) {
   }
   const sp = hyp(d.vx, d.vy);
   d.still = sp < 24 ? d.still + STEP : 0;
+  const push = smooth(110, 330, sp);
+  d.push += (push - d.push) * Math.min(1, STEP * (push > d.push ? 12 : 3.5));
   d.run += sp * STEP;
   if (Math.abs(d.vx) > 25) d.face = d.vx < 0 ? -1 : 1;
   d.cool = Math.max(0, d.cool - STEP); d.act = Math.max(0, d.act - STEP);
@@ -325,7 +327,7 @@ function act(g) {
 
 function stepAnimals(g, input) {
   const { dog, animals, rng } = g;
-  const dogR = dog.still > 0.25 ? DOG_R * 0.68 : DOG_R;
+  const dogR = lerp(CREEP_R, RUN_R, dog.push), spread = 0.25 + 0.35 * dog.push;
   const mingling = g.nightT > g.cfg.reveal && g.nightT < g.cfg.reveal + g.cfg.mingle;
   const free = animals.filter((a) => a.state === 'free');
   const cx = g.W / 2, cy = g.H / 2;
@@ -340,7 +342,7 @@ function stepAnimals(g, input) {
       if (od < 84) { const f = (84 - od) / 84; px += ox / od * f * 210; py += oy * 1.2 / od * f * 210; }
     }
     // Fear jumps from one animal to the next: that is what makes it one creature.
-    const want = Math.max(Math.min(1, near * 1.7), nf > 0.35 ? nf * 0.55 : 0, g.panic > 0 ? 1 : 0);
+    const want = Math.max(Math.min(1, near * 1.7), nf > 0.35 ? nf * spread : 0, g.panic > 0 ? 1 : 0);
     a.fear += (want - a.fear) * Math.min(1, STEP * (want > a.fear ? 14 : 1.7));
 
     let vx = 0, vy = 0;
@@ -488,7 +490,7 @@ function stepPlayerWolf(g, input) {
     if (a.state !== 'free' || !a.vanish) continue;
     a.vanish -= STEP;
     if (a.vanish <= 0) { // the theft shows only now, when the wolf has had time to walk on
-      a.vanish = 0; a.state = 'gone'; g.stolen++; g.nightStolen++; g.panic = 0.9;
+      a.vanish = 0; a.state = 'gone'; g.stolen++; g.nightStolen++; g.panic = 0.9; g.lastTheft = { x: a.x, y: a.y };
       emit(g, 'stolen', { x: a.x, y: a.y });
       if (!g.animals.some((o) => o.state === 'free' && o.kind !== 'wolf')) return finish(g, 'empty');
     }

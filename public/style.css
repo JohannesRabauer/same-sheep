@@ -40,7 +40,7 @@ button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
 .tall #pad { left:8px; right:8px; height:112px; bottom:calc(var(--b) + 8px); }
 .wide #pad { width:150px; top:calc(var(--t) + 60px); bottom:calc(var(--b) + 8px); right:calc(var(--r) + 8px); place-items:start center; padding:16px 8px; text-align:center; }
 .wide #pad #b-bite { top:auto; bottom:14px; right:auto; left:50%; translate:-50% 0; }
-.wide.duel #b-act { right:calc(var(--r) + 168px); }
+.wide.duel #b-act { right:auto; top:auto; left:calc(var(--l) + 9px); bottom:calc(var(--b) + 14px); }
 
 #panel { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; display:grid; place-items:center; padding:calc(var(--t) + 12px) calc(var(--r) + 14px) calc(var(--b) + 12px) calc(var(--l) + 14px); }
 #panel.dim { background:rgba(12,24,24,.55); }
@@ -90,3 +90,5 @@ button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
 @media (min-width:1000px) and (min-height:600px) { .menu #panel:has(.title) { justify-items:start; padding-left:8vw; background:linear-gradient(90deg,rgba(12,24,24,.72) 30%,transparent 62%); } }
 .tall #hint { font-size:14.5px; line-height:1.25; padding:5px 10px; top:calc(var(--t) + 58px); }
 .duel #h-night, .duel #h-score, .duel #h-night { white-space:nowrap; } @media (max-width:480px) { .duel #h-night, .duel #h-score { font-size:14px; } .duel #hud .mid { gap:7px; font-size:16px; } }
+.btns .btn { padding:8px 9px; font-size:17px; }
+@media (max-height:720px) and (orientation:portrait) { .title { gap:8px; } .title h1 { font-size:min(15vw,60px); } .title h1 br { display:none; } .title .tag { font-size:15.5px; line-height:1.3; } .modes { gap:7px; } .title .btn { padding:6px 14px; } .title .btn.play { min-height:54px; } .title .btn small { font-size:13px; } }

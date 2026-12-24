@@ -3,10 +3,14 @@ export class Input {
   constructor(el, pad, r) {
     this.r = r; this.keys = new Set(); this.mode = 'solo'; this.touch = matchMedia('(pointer: coarse)').matches; this.moved = false;
     this.ptr = null; this.mouse = null; this.edge = {}; this.stick = null; this.wolfVec = { x: 0, y: 0 };
+    addEventListener('pointerdown', (e) => { // laptops with a touch screen: follow what is really used
+      const t = e.pointerType !== 'mouse'; if (t === this.touch || (!t && this.mode === 'duel')) return;
+      this.touch = t; this.onDevice?.();
+    }, true);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (e.pointerType === 'mouse') { this.touch = false; this.mouse = { x: e.clientX, y: e.clientY }; if (this.mode === 'hunt') this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, mouse: true }; else this.edge.act = true; this.edge.skip = true; return; }
-      this.touch = true; this.mouse = null; this.edge.skip = true;
+      if (e.pointerType === 'mouse') { this.mouse = { x: e.clientX, y: e.clientY }; if (this.mode === 'hunt') this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, mouse: true }; else this.edge.act = true; this.edge.skip = true; return; }
+      this.mouse = null; this.edge.skip = true;
       if (this.ptr) { if (this.mode === 'hunt') this.edge.bite = true; else this.edge.act = true; return; }
       this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.moved = true;
       try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }

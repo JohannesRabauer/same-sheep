@@ -1,5 +1,5 @@
-import { createGame, step, STEP, startPlay, biteTarget, goOn } from '../public/js/sim.js';
-import { Shepherd } from '../public/js/ai.js';
+import { createGame, step, STEP, startPlay, biteTarget, goOn, nextHunt, huntQuota } from '../public/js/sim.js';
+import { Shepherd, huntSkill } from '../public/js/ai.js';
 
 export function playSolo(bot, seed, { layout = 'wide', dog = 'fly', maxTime = 900, night = 1, endless = false } = {}) {
   const g = createGame({ seed, layout, dog, night });
@@ -40,6 +40,18 @@ export function wolfBot(style, seed) {
 export function playDuel(shepherd, wolf, seed, layout = 'wide') {
   const g = createGame({ seed, layout, mode: 'duel' }), ai = new Shepherd(shepherd, seed + 5), w = wolfBot(wolf, seed);
   startPlay(g);
-  while (g.phase !== 'done') { const i = ai.update(g, STEP); step(g, { target: i.target, act: i.act, ...w(g) }); g.events = g.events.slice(-6); }
+  while (g.phase !== 'done') { const i = ai.update(g, STEP); step(g, { target: i.target, act: i.act, ...w(g) }); g.events.length = 0; } // events are gone each step, as on the page
   return { why: g.result.why, stolen: g.stolen, time: g.result.time };
+}
+
+/** 'Be the wolf' with the same rising shepherd as in the game. Returns the nights survived. */
+export function playHunt(style, seed, layout = 'wide') {
+  const g = createGame({ seed, layout, mode: 'hunt' }); let nights = 0;
+  for (;;) {
+    const ai = new Shepherd(huntSkill(g.night), seed + g.night), w = wolfBot(style, seed);
+    startPlay(g);
+    while (g.phase !== 'done') { step(g, { target: ai.update(g, STEP).target, ...w(g) }); g.events.length = 0; }
+    if (g.result.why === 'caught' || g.nightStolen < huntQuota(g.night) || nights > 30) return { nights, stolen: g.stolen };
+    nights++; nextHunt(g);
+  }
 }

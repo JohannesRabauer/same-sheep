@@ -1,7 +1,7 @@
 import { createGame, step, STEP, DOGS, FEAST, MAX_HEARTS, multiplier, startPlay, goOn, nextHunt, setLayout, huntQuota, cardTime } from './sim.js';
 import { Renderer } from './render.js';
 import { Input } from './input.js';
-import { Shepherd } from './ai.js';
+import { Shepherd, huntSkill } from './ai.js';
 import { sfx, wake, setMuted, ambience } from './sound.js';
 import { tr, num, setLang, getLang, pickLang } from './strings.js';
 import { get, set } from './store.js';
@@ -16,7 +16,7 @@ const probe = document.createElement('div');
 probe.style.cssText = 'position:absolute;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)'; stage.append(probe);
 
 let g, ai = null, screen = 'title', mode = 'solo', daily = null, acc = 0, last = 0, hold = 0, paused = false, muted = get('muted', false), endT = 0;
-let run = { dog: get('dog', 'fly') }, match = null, msg = null, tinkle = 0, browse = null, shown = '', unlockedNow = [], speed = 1;
+let run = { dog: get('dog', 'fly') }, match = null, msg = null, tinkle = 0, browse = null, shown = '', unlockedNow = [], manual = false, heartUp = false;
 
 const layoutNow = () => (innerWidth > innerHeight ? 'wide' : 'tall');
 const seedNow = () => (Math.random() * 4294967296) >>> 0;
@@ -64,7 +64,7 @@ function renderTitle() {
   const today = dailyKey(new Date()), db = get('daily', {});
   const sub = (key, text) => [tr(key), h('small', {}, text)];
   show(h('div', { class: 'title' },
-    h('h1', {}, 'Same', h('br'), 'Sheep'), h('p', { class: 'tag' }, tr('tagline')),
+    h('h1', {}, 'Same ', h('br'), 'Sheep'), h('p', { class: 'tag' }, tr('tagline')),
     h('div', { class: 'dogs' + (ok ? '' : ' locked'), role: 'group', 'aria-label': tr('chooseDog') },
       h('button', { on: () => turn(-1), 'aria-label': tr('prevDog') }, '‹'), dogCanvas(browse),
       h('div', { 'aria-live': 'polite' }, h('b', {}, tr('dog_' + browse) + (ok ? '' : ` (${tr('locked')})`)), h('br'), ok ? tr('dogText_' + browse) : tr('unlockAt', { n: DOG_NEEDS[browse] })),
@@ -102,10 +102,7 @@ function startSolo({ night = 1, daily: d = null } = {}) {
   run.night = night; begin({ mode, night, ...o }); set('runs', get('runs', 0) + 1); if (night === 1) sfx.moon();
 }
 function startHunt() { mode = 'hunt'; run.huntNights = 0; begin({ mode, seed: seedNow() }); huntAi(); huntCard(); }
-function huntAi() {
-  const t = Math.min(1, (g.night - 1) / 5), mix = (a, b) => a + (b - a) * t;
-  ai = new Shepherd({ look: mix(0.8, 0.25), swap: mix(0.35, 0.03), think: mix(0.7, 0.2), careful: mix(0.2, 1), speed: mix(0.6, 1), act: false, err: 0, sus: mix(0.35, 1) }, seedNow());
-}
+function huntAi() { ai = new Shepherd(huntSkill(g.night), seedNow()); }
 function huntCard() {
   show(h('div', { class: 'card' }, h('h2', {}, g.night === 1 ? tr('huntNews') : tr('night', { n: g.night })), h('div', { class: 'reveal' }, strip(['sheep', 'wolf', 'sheep'])), h('p', {}, tr('huntText', { n: huntQuota(g.night) })), btn(tr('go'), () => { hide(); startPlay(g); }, 'main')), true);
 }
@@ -123,10 +120,11 @@ const wolfPlayer = () => (match.round === 1 ? 2 : 1);
 
 // ---------- cards between nights ----------
 function nightCard() {
+  const gained = heartUp; heartUp = false;
   const c = g.cfg, n = c.sheep + c.wolves, key = 'news_' + c.news;
   const text = c.news === 'mix' ? tr('newsText_mix', { list: c.mods.filter((m) => m !== 'hungry').map((m) => tr('mod_' + m)).join(', ') }) : tr('newsText_' + c.news);
   const kinds = { rams: ['sheep', 'ram', 'wolf'], hungry: ['wolf', 'sheep'] }[c.news];
-  show(h('div', { class: 'card' }, h('p', { class: 'good' }, tr('night', { n: g.night })), c.news === 'mix' ? null : h('h2', {}, tr(key)), kinds ? h('div', { class: 'reveal' }, strip(kinds)) : null, h('p', {}, text),
+  show(h('div', { class: 'card' }, h('p', { class: 'good' }, tr('night', { n: g.night }) + (gained ? ' · ' + tr('popHeart') : '')), c.news === 'mix' ? null : h('h2', {}, tr(key)), kinds ? h('div', { class: 'reveal' }, strip(kinds)) : null, h('p', {}, text),
     h('p', {}, c.wolves === 1 ? tr('wolfTonight', { n }) : tr('wolvesTonight', { w: c.wolves, n })), btn(tr('go'), () => { startPlay(g); hide(); }, 'main')), true);
 }
 function replayCard() {
@@ -214,9 +212,8 @@ function react(e) {
     case 'star': s('star'); say(tr('hintStar'), 1.8); break;
     case 'storm': s('thunder'); say(tr('hintStorm'), 1.5); break;
     case 'lantern': r.ring(e.x, e.y - 40, 150, '#f0b429', 0.5); s('lantern'); break;
-    case 'clear': s('clear'); r.text(g.W / 2, g.H / 2, tr('popClear'), '#f0b429', true); break;
-    case 'nightdone': if (e.perfect && !quiet) r.text(g.W / 2, g.H / 2, tr('popPerfect'), '#f0b429', true); break;
-    case 'heart': r.text(g.W / 2, g.H / 2 + 60, tr('popHeart'), '#ff8a6b', true); break;
+    case 'clear': s('clear'); r.text(g.W / 2, g.H / 2, tr('popClear'), '#f0b429', true); if (!g.mistakes && !quiet) r.text(g.W / 2, g.H / 2 + 70, tr('popPerfect'), '#bfe3c0', true); break;
+    case 'heart': heartUp = true; s('saved'); break; // shown on the next card
     case 'dawn': s('dawn'); r.text(g.W / 2, g.H / 2, tr('popDawn'), '#f0b429', true); break;
     case 'dawnloss': if (e.cost) { s('howl'); r.jolt(8); for (const p of e.at) r.ring(p.x, p.y - 20, 90, '#ff8a6b', 0.7); } break;
     case 'stolen': r.puff(e.x, e.y, 20, '#fffaf0', 170); s('howl', 0.09); r.jolt(6); r.text(e.x, e.y, tr('popStolen'), '#ff8a6b', true); break;
@@ -243,7 +240,9 @@ function hints(dt) {
   if (mode === 'hunt') return setHint(g.nightT < 4 || g.slipT > 0 ? tr('huntShows') : '');
   if (mode === 'duel') return setHint('');
   if (g.night <= 3 && g.animals.some((a) => a.alarm > 0)) return setHint(tr('hintAlarm'), true);
-  if (g.night > 1 || get('runs', 0) > 3) return setHint('');
+  if (get('runs', 0) > 3) return setHint('');
+  if (g.night === 2 && g.nightT > g.cfg.reveal + 1 && g.nightT < 12) return setHint(tr('hintCreep'));
+  if (g.night > 1) return setHint('');
   const free = g.animals.filter((a) => a.state === 'free');
   if (g.nightT < 3.8) return setHint(tr('hintLook'));
   if (!input.moved) return setHint(tr(input.touch ? 'hintMoveTouch' : 'hintMoveMouse'));
@@ -296,15 +295,15 @@ function layout() {
   const c = getComputedStyle(probe), px = (k) => parseFloat(c[k]) || 0, wide = g.layout === 'wide', touchDuel = mode === 'duel' && input.touch;
   stage.className = [g.layout, mode === 'duel' ? 'duel' : '', screen === 'title' ? 'menu' : ''].join(' ');
   const p = { t: px('paddingTop') + 60, r: px('paddingRight') + 5, b: px('paddingBottom') + 5, l: px('paddingLeft') + 5 };
-  if (touchDuel) { if (wide) p.r += 162; else p.b += 122; }
+  if (touchDuel) { if (wide) { p.r += 162; p.l += 78; } else p.b += 122; }
   r.resize(p);
   actB.firstElementChild.firstElementChild.setAttribute('href', '#i-' + g.dogKind); actB.children[1].textContent = tr('act_' + g.dogKind);
 }
 
 // ---------- loop ----------
-function tick(now) {
-  requestAnimationFrame(tick);
-  const dt = Math.min(0.1, last ? (now - last) / 1000 : 0) * speed; last = now;
+function tick(now) { requestAnimationFrame(tick); if (!manual) frame(now); }
+function frame(now) {
+  const dt = Math.min(0.1, last ? (now - last) / 1000 : 0); last = now;
   r.calm = calmMQ.matches;
   if (!paused) {
     if (hold > 0) hold -= dt;
@@ -320,8 +319,9 @@ function tick(now) {
     if (screen === 'play') { ambience(dt); tinkle -= dt; if (g.bell !== null && tinkle <= 0 && g.phase === 'play') { const a = g.animals[g.bell]; if (a.state === 'free' && Math.hypot(a.vx, a.vy) > 40) sfx.tinkle(); tinkle = 0.45; } }
   }
   const first = mode === 'solo' && g.night === 1 && g.nightT < g.cfg.reveal + 0.4 && get('runs', 0) <= 3;
-  const point = mode === 'hunt' && (g.nightT < 4 || g.slipT > 0) || g.phase === 'done' ? (a) => a.me : first && g.nightT > 0.5 ? (a) => a.kind === 'wolf' : null;
-  r.draw(g, { alpha: paused || hold > 0 ? 1 : acc / STEP, dt: paused ? 0 : dt, hideAnimals: g.phase === 'card', point, aim: screen === 'play' && (mode === 'solo' || mode === 'duel') && !input.useKeys ? input.aim(g) : null });
+  const point = first && g.nightT > 0.5 ? (a) => a.kind === 'wolf' : null;
+  const mark = mode === 'hunt' && (g.nightT < 4 || g.slipT > 0) || g.phase === 'done' ? (a) => a.me : null;
+  r.draw(g, { alpha: paused || hold > 0 ? 1 : acc / STEP, dt: paused ? 0 : dt, hideAnimals: g.phase === 'card', point, mark, aim: screen === 'play' && (mode === 'solo' || mode === 'duel') && !input.useKeys ? input.aim(g) : null });
   hints(dt); bars();
 }
 function advance() {
@@ -358,8 +358,9 @@ addEventListener('resize', () => { const l = layoutNow(); if (l !== g.layout) { 
 document.addEventListener('visibilitychange', () => { last = 0; input.clear(); if (document.hidden) pause(true); });
 Object.defineProperty(input, 'live', { get: () => screen === 'play' && !paused });
 
+input.onDevice = () => { if (g) layout(); };
 setLang(pickLang(get('lang', null), navigator.language));
 if (!owned().includes(run.dog)) run.dog = 'fly';
 title(); texts();
 requestAnimationFrame(tick);
-if (location.hostname === 'localhost') window.__game = { get g() { return g; }, input, r, Shepherd, get screen() { return screen; }, set speed(v) { speed = v; }, startSolo, startHunt };
+if (location.hostname === 'localhost') window.__game = { get g() { return g; }, input, r, Shepherd, get screen() { return screen; }, set manual(v) { manual = v; }, frame, startSolo, startHunt };
