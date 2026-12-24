@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12211f">
+<title>Same Sheep</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-sheep" viewBox="-20 -20 40 40"><path d="M-12-2a6 6 0 0 1 2-11 8 8 0 0 1 10-4 8 8 0 0 1 10 4 6 6 0 0 1 2 11l7 2c2 4-4 6-9 4-1 7-5 12-10 12S-9 11-10 4c-5 2-11 0-9-4z"/></symbol>
+  <symbol id="i-wolf" viewBox="-20 -20 40 40"><path d="M-14-17-6-7H6l8-10-1 17L4 16h-8L-13 0z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 3-2 7-10 13z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="wave" d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="cross" d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15 8c2 2 2 6 0 8M18 5c4 4 4 10 0 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-bruno" viewBox="0 0 24 24"><path d="M8 7h8l2 12H6zM9 3h6v3H9zM5 20h14v2H5z"/></symbol>
+  <symbol id="i-nell" viewBox="0 0 24 24"><path d="M12 2c5 0 6 4 6 9l3 6H3l3-6c0-5 1-9 6-9zM9 18h6a3 3 0 0 1-6 0z"/></symbol>
+  <symbol id="i-jack" viewBox="0 0 24 24"><path d="M2 8h20v4h-6a6 6 0 1 1-10-1L2 11zM12 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" fill-rule="evenodd"/></symbol>
+  <symbol id="i-bite" viewBox="0 0 24 24"><path d="M2 4h20l-3 9-3-5-2 6-2-6-2 6-2-6-3 5zM5 21l2-5 2 3 3-4 3 4 2-3 2 5z"/></symbol>
+</svg>
+<main id="stage">
+  <canvas id="view" role="img"></canvas>
+  <div id="hud" hidden>
+    <div class="row">
+      <div class="left"><b id="h-night"></b><span id="h-hearts" role="img"></span></div>
+      <div class="mid"><span id="h-wolves" class="count" role="img"></span><span id="h-sheep" class="count" role="img"></span></div>
+      <div class="right"><span id="h-score"></span><b id="h-mult" hidden></b></div>
+      <button id="b-mute" class="icon"><svg><use href="#i-sound"/></svg></button>
+      <button id="b-pause" class="icon"><svg><use href="#i-pause"/></svg></button>
+    </div>
+    <div id="h-dawn" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  </div>
+  <p id="hint" role="status" aria-live="polite"></p>
+  <button id="b-act" hidden><svg><use/></svg><span></span><i></i></button>
+  <div id="pad" hidden><span id="pad-hint"></span><button id="b-bite"><svg><use href="#i-bite"/></svg><span></span><i></i></button></div>
+  <div id="panel" hidden></div>
+</main>
+</body>
+</html>
