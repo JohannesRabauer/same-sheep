@@ -397,6 +397,12 @@ function stepAnimals(g, input) {
         if (out < 110 && side < p.half + 34) { vx += p.nx * 46; vy += p.ny * 46; }
       }
     }
+    if (a.fear > 0.15) for (const p of [g.pens.fold, g.pens.pit]) { // a frightened animal near a gate runs for the opening, not past the post
+      const rx = a.x - p.x, ry = a.y - p.y, out = rx * p.nx + ry * p.ny, side = rx * -p.ny + ry * p.nx;
+      if (out < -5 || out > 125 || Math.abs(side) > p.half + 48) continue;
+      const pull = -side / p.half * 95 * Math.min(1, a.fear * 1.6);
+      vx += -p.ny * pull; vy += p.nx * pull;
+    }
     vx += px; vy += py;
     // Along a wall an animal slips sideways, it never gets stuck.
     const wall = 64;
