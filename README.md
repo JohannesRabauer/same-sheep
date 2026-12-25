@@ -75,3 +75,7 @@ Maus: Der Hund läuft mit, ein Klick löst seinen Trick aus. Touch: mit dem Fing
 ## Starten und testen
 
 `npm start` öffnet das Spiel unter http://localhost:4178/same-sheep/, `npm test` prüft Regeln, Texte und Schwierigkeit.
+
+## Licence / Lizenz
+
+[MIT](LICENSE) © 2026 Johannes Rabauer
