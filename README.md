@@ -4,6 +4,14 @@ A herding game about deduction. Some of your sheep are wolves in disguise, and o
 
 Play it: https://johannesrabauer.github.io/same-sheep/
 
+![Same Sheep: a wolf lands in the pit, another one is given away by its moonlit shadow](docs/screenshots/play.webp)
+
+<p align="center">
+  <img src="docs/screenshots/menu.webp" height="200" alt="Start screen">
+  <img src="docs/screenshots/two-players.webp" height="200" alt="Two players on one device">
+  <img src="docs/screenshots/phone.webp" height="200" alt="On a phone, in German">
+</p>
+
 ## How to play
 
 - The flock runs from your dog. Drive wolves into the pit and sheep into the barn.
