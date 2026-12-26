@@ -85,7 +85,7 @@ function renderTitle() {
   const turn = (d) => { browse = dogs[(dogs.indexOf(browse) + d + 4) % 4]; if (have.includes(browse)) { run.dog = browse; set('dog', browse); } renderTitle(); panel.querySelector(d < 0 ? '.dogs button:first-child' : '.dogs button:last-child').focus(); };
   const sound = iconBtn(series.ICONS[muted ? 'soundOff' : 'soundOn'], tr(muted ? 'soundOff' : 'soundOn'), () => { toggleMute(); renderTitle(); });
   const node = h('div', { class: 'gs-card title' },
-    h('h1', { class: 'gs-title' }, logo(), 'Same Sheep'), para(tr('tagline')),
+    h('h1', { class: 'gs-title' }, logo(), 'Same Sheep'), para(tr('tagline')), h('gs-legal', { game: 'same-sheep' }),
     best() ? para(tr('bestLine', { n: best() }) + ' · ' + tr('rank_' + rankOf(furthest())), 'gs-note') : null,
     h('div', { class: 'dogs' + (ok ? '' : ' locked'), role: 'group', 'aria-label': tr('chooseDog') },
       h('button', { type: 'button', on: () => turn(-1), 'aria-label': tr('prevDog') }, '‹'), dogCanvas(browse),
